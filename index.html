@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>স্লাইড রিডার</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1C2E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0F1C2E; --deep:#16273E; --rise:#1E3452; --line:#2C4668;
+  --text:#EAF1F8; --mute:#90A6C0;
+  --lagoon:#3FD0C9; --marigold:#FFB547; --danger:#FF8A8A;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--ink);color:var(--text);
+  font-family:'Hind Siliguri','Noto Sans Bengali','Kalpurush',system-ui,sans-serif;
+  font-size:16px;line-height:1.5;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{display:block}
+:focus-visible{outline:2px solid var(--lagoon);outline-offset:2px}
+
+/* ---------- হোম ---------- */
+#home{min-height:100%;padding:calc(var(--safe-t) + 20px) calc(var(--safe-r) + 18px) calc(var(--safe-b) + 40px) calc(var(--safe-l) + 18px);
+  max-width:760px;margin:0 auto}
+.hero{position:relative;padding:22px 20px 22px;border-radius:28px;
+  background:linear-gradient(160deg,#1B3556 0%,#13243A 70%);overflow:hidden;border:1px solid var(--line)}
+.hero h1{font-size:30px;font-weight:700;line-height:1.25;position:relative}
+.hero p{color:var(--mute);margin-top:4px;position:relative;max-width:20em}
+.hero .glyph{position:absolute;right:-18px;top:-8px;width:150px;opacity:.95;pointer-events:none}
+.open-btn{position:relative;margin-top:20px;display:flex;align-items:center;gap:10px;justify-content:center;
+  width:100%;padding:15px 18px;border-radius:999px;background:var(--lagoon);color:#06222A;font-weight:700;font-size:17px;
+  transition:transform .12s ease}
+.open-btn:active{transform:scale(.97)}
+h2{font-size:18px;font-weight:600;margin:30px 4px 12px;display:flex;align-items:center;justify-content:space-between}
+.add-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:12px;background:var(--rise);
+  color:var(--text);font-size:14px;font-weight:500;border:1px solid var(--line)}
+.add-btn:active{background:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{display:flex;align-items:stretch;gap:0;border-radius:20px;background:var(--deep);border:1px solid var(--line);overflow:hidden;cursor:pointer;
+  transition:transform .12s ease,border-color .12s}
+.card:active{transform:scale(.98);border-color:var(--lagoon)}
+.spine{flex:0 0 64px;display:grid;place-items:center;font-size:24px;font-weight:700;color:#0F1C2E;
+  background:hsl(var(--h) 62% 68%)}
+.card .meta{flex:1;min-width:0;padding:12px 6px 12px 14px}
+.card h3{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card p{font-size:13px;color:var(--mute);margin-top:2px}
+.bar{height:4px;border-radius:2px;background:var(--rise);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lagoon);border-radius:2px}
+.icon-btn{flex:0 0 auto;width:44px;display:grid;place-items:center;color:var(--mute)}
+.icon-btn:active{color:var(--danger)}
+.folders{display:flex;flex-direction:column;gap:10px}
+.folder{display:flex;align-items:center;gap:14px;padding:12px 4px 12px 16px;border-radius:16px;background:var(--deep);
+  border:1px solid var(--line);cursor:pointer}
+.folder:active{border-color:var(--marigold)}
+.folder svg.fi{color:var(--marigold);flex:0 0 auto}
+.folder .meta{flex:1;min-width:0}
+.folder h3{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder p{font-size:13px;color:var(--mute)}
+.empty{padding:22px 18px;border-radius:18px;border:1.5px dashed var(--line);color:var(--mute);font-size:15px}
+
+/* ---------- ভিউয়ার ---------- */
+#viewer{position:fixed;inset:0;background:#05090F;display:none;z-index:20;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#viewer.on{display:block}
+#stage{position:absolute;inset:0}
+#stage .host{position:absolute;inset:0;overflow:hidden}
+#stage .host .slide-el{box-shadow:0 10px 50px rgba(0,0,0,.6)}
+.topbar,.botbar{position:absolute;left:0;right:0;z-index:5;display:flex;align-items:center;gap:6px;
+  transition:opacity .25s ease,transform .25s ease}
+.topbar{top:0;padding:calc(var(--safe-t) + 8px) calc(var(--safe-r) + 10px) 28px calc(var(--safe-l) + 10px);
+  background:linear-gradient(to bottom,rgba(5,9,15,.88),rgba(5,9,15,0))}
+.botbar{bottom:0;padding:28px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 16px);flex-direction:column;align-items:stretch;gap:8px;
+  background:linear-gradient(to top,rgba(5,9,15,.88),rgba(5,9,15,0))}
+.hide .topbar{opacity:0;transform:translateY(-12px);pointer-events:none}
+.hide .botbar{opacity:0;transform:translateY(12px);pointer-events:none}
+.topbar .title{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(30,52,82,.85);flex:0 0 auto}
+.round:active{background:var(--line)}
+.round.saved{color:var(--marigold)}
+.count{align-self:center;padding:4px 16px;border-radius:999px;background:rgba(30,52,82,.9);font-weight:600;font-size:15px}
+.progress{height:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--lagoon);transition:width .2s ease}
+#loading,#err{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px;background:#05090F}
+#loading.on,#err.on{display:flex}
+.spin{width:38px;height:38px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--lagoon);animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#err p{color:var(--mute);max-width:26em}
+.pill{padding:11px 22px;border-radius:999px;background:var(--lagoon);color:#06222A;font-weight:700}
+
+/* ---------- নিচের শিট ---------- */
+#sheetWrap{position:fixed;inset:0;z-index:30;display:none;background:rgba(5,9,15,.6)}
+#sheetWrap.on{display:block}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:80%;display:flex;flex-direction:column;background:var(--deep);
+  border-radius:26px 26px 0 0;border-top:1px solid var(--line);padding:16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 16px);
+  max-width:760px;margin:0 auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#sheet header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#sheet header h3{flex:1;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheetList{overflow:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
+.row{display:flex;align-items:center;gap:6px;padding:10px 4px 10px 14px;border-radius:14px;background:var(--rise);cursor:pointer}
+.row:active{background:var(--line)}
+.row .meta{flex:1;min-width:0}
+.row h4{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row p{font-size:12.5px;color:var(--mute)}
+.row .star.saved{color:var(--marigold)}
+#toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 28px);transform:translate(-50%,20px);z-index:50;padding:10px 18px;border-radius:999px;
+  background:#EAF1F8;color:#0F1C2E;font-weight:600;font-size:14.5px;opacity:0;pointer-events:none;transition:all .25s ease;max-width:90%;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- হোম -->
+<main id="home">
+  <section class="hero">
+    <svg class="glyph" viewBox="0 0 150 130" aria-hidden="true">
+      <rect x="34" y="8" width="96" height="62" rx="9" fill="#1E3452"/>
+      <rect x="22" y="22" width="102" height="66" rx="9" fill="#2C4668"/>
+      <rect x="8" y="38" width="112" height="74" rx="10" fill="#EAF1F8"/>
+      <rect x="24" y="54" width="52" height="7" rx="3.5" fill="#0F1C2E"/>
+      <rect x="24" y="69" width="38" height="5" rx="2.5" fill="#90A6C0"/>
+      <rect x="24" y="80" width="30" height="5" rx="2.5" fill="#90A6C0"/>
+      <path d="M84 76v22l17-11z" fill="#3FD0C9"/>
+      <circle cx="108" cy="52" r="6" fill="#FFB547"/>
+    </svg>
+    <h1>স্লাইড রিডার</h1>
+    <p>পাওয়ারপয়েন্ট খুলুন, ঘুরিয়ে পুরো স্ক্রিনে পড়ুন।</p>
+    <button class="open-btn" data-act="pick-file">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>
+      পিপিটিএক্স ফাইল খুলুন
+    </button>
+  </section>
+
+  <h2>সেভ করা স্লাইড</h2>
+  <div id="savedList" class="grid"></div>
+
+  <h2>আমার ফোল্ডার
+    <button class="add-btn" data-act="add-folder">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      ফোল্ডার যোগ করুন
+    </button>
+  </h2>
+  <div id="folderList" class="folders"></div>
+</main>
+
+<!-- ভিউয়ার -->
+<div id="viewer" aria-label="স্লাইড দেখার পর্দা">
+  <div id="stage"></div>
+  <div class="topbar">
+    <button class="round" data-act="close" aria-label="হোমে ফিরুন">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="title" id="vTitle"></div>
+    <button class="round" id="saveBtn" data-act="save" aria-label="হোমে সেভ করুন">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>
+    </button>
+    <button class="round" data-act="fullscreen" aria-label="পুরো স্ক্রিন">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </div>
+  <div class="botbar">
+    <div class="count" id="vCount"></div>
+    <div class="progress"><i id="vBar"></i></div>
+  </div>
+  <div id="loading"><div class="spin"></div><div>স্লাইড তৈরি হচ্ছে…</div></div>
+  <div id="err">
+    <h3>ফাইলটি খোলা যায়নি</h3>
+    <p id="errMsg"></p>
+    <button class="pill" data-act="close">হোমে ফিরুন</button>
+  </div>
+</div>
+
+<!-- নিচের শিট (ফোল্ডারের ফাইল) -->
+<div id="sheetWrap" data-act="sheet-close">
+  <div id="sheet" role="dialog" aria-modal="true">
+    <header>
+      <h3 id="sheetTitle"></h3>
+      <button class="round" data-act="sheet-close" aria-label="বন্ধ করুন">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div id="sheetList"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="fileInput" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+<input type="file" id="folderInput" webkitdirectory multiple hidden>
+
+<script>
+'use strict';
+/* ====== ছোট সহায়ক ====== */
+const $ = s => document.querySelector(s);
+const bn = n => Number(n).toLocaleString('bn-BD');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const isPptx = n => /\.pptx$/i.test(n);
+const cleanName = n => n.replace(/\.pptx$/i, '');
+const fmtSize = b => b >= 1048576 ? bn((b / 1048576).toFixed(1)) + ' MB' : bn(Math.max(1, Math.round(b / 1024))) + ' KB';
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) % 360; return h; };
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+/* ====== ডাটাবেস (IndexedDB) ====== */
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('slide-reader', 1);
+  r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('files', {keyPath:'id'}); d.createObjectStore('folders', {keyPath:'id'}); };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const tx = (store, mode, fn) => dbp.then(d => new Promise((res, rej) => {
+  const t = d.transaction(store, mode); const r = fn(t.objectStore(store));
+  t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+}));
+const dbAll = s => tx(s, 'readonly', o => o.getAll());
+const dbPut = (s, v) => tx(s, 'readwrite', o => o.put(v));
+const dbDel = (s, k) => tx(s, 'readwrite', o => o.delete(k));
+const dbGet = (s, k) => tx(s, 'readonly', o => o.get(k));
+
+const state = {files: [], folders: []};
+async function refresh(){
+  state.files = (await dbAll('files')).sort((a, b) => b.added - a.added);
+  state.folders = (await dbAll('folders')).sort((a, b) => a.added - b.added);
+  renderHome();
+}
+
+/* ====== হোম ====== */
+function renderHome(){
+  const sl = $('#savedList');
+  if (!state.files.length) {
+    sl.innerHTML = '<div class="empty">এখনো কিছু সেভ করা নেই। একটি ফাইল খুলে উপরের বুকমার্ক বোতাম চাপলে এখানে জমা হবে।</div>';
+  } else {
+    sl.innerHTML = state.files.map(f => {
+      const name = cleanName(f.name);
+      const pct = f.slides ? Math.round(((f.last || 0) + 1) / f.slides * 100) : 0;
+      const sub = f.slides ? `স্লাইড ${bn((f.last || 0) + 1)} / ${bn(f.slides)}` : fmtSize(f.size);
+      return `<article class="card" data-act="open-saved" data-id="${f.id}" style="--h:${hue(name)}">
+        <div class="spine">${esc([...name][0] || '•')}</div>
+        <div class="meta"><h3>${esc(name)}</h3><p>${sub}</p>${f.slides ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
+        <button class="icon-btn" data-act="del-saved" data-id="${f.id}" aria-label="মুছুন">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button></article>`;
+    }).join('');
+  }
+  const fl = $('#folderList');
+  if (!state.folders.length) {
+    fl.innerHTML = '<div class="empty">ফোন বা মেমোরির যেকোনো ফোল্ডার যোগ করুন। সেখানকার সব পিপিটিএক্স ফাইল এক জায়গায় পাবেন।</div>';
+  } else {
+    fl.innerHTML = state.folders.map(f => `
+      <div class="folder" data-act="open-folder" data-id="${f.id}">
+        <svg class="fi" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 015.5 4h4l2 2.2h7A2.5 2.5 0 0121 8.7v8.8a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5z"/></svg>
+        <div class="meta"><h3>${esc(f.name)}</h3><p>${f.handle ? 'ডিভাইসের ফোল্ডার' : bn(f.files.length) + 'টি ফাইল'}</p></div>
+        <button class="icon-btn" data-act="del-folder" data-id="${f.id}" aria-label="ফোল্ডার সরান">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>`).join('');
+  }
+}
+
+/* ====== ফাইল খোলা / ফোল্ডার যোগ ====== */
+$('#fileInput').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!isPptx(f.name)) { toast('শুধু .pptx ফাইল খোলা যায়'); return; }
+  openFile(f);
+});
+
+async function addFolder(){
+  if (window.showDirectoryPicker) {
+    try {
+      const h = await window.showDirectoryPicker({mode: 'read'});
+      await dbPut('folders', {id: uid(), name: h.name, handle: h, added: Date.now()});
+      await refresh(); toast('ফোল্ডার যোগ হয়েছে');
+    } catch (e) { if (e.name !== 'AbortError') toast('ফোল্ডার যোগ করা যায়নি'); }
+  } else {
+    $('#folderInput').click();
+  }
+}
+$('#folderInput').addEventListener('change', async e => {
+  const all = [...e.target.files]; e.target.value = '';
+  const list = all.filter(f => isPptx(f.name));
+  if (!all.length) return;
+  if (!list.length) { toast('এই ফোল্ডারে কোনো পিপিটিএক্স ফাইল নেই'); return; }
+  const name = (all[0].webkitRelativePath || '').split('/')[0] || 'ফোল্ডার';
+  await dbPut('folders', {id: uid(), name, files: list.map(f => ({name: f.name, size: f.size, blob: f})), added: Date.now()});
+  await refresh(); toast('ফোল্ডার যোগ হয়েছে');
+});
+
+let sheetFiles = [];
+async function listFolder(f){
+  if (!f.handle) return f.files.map(x => ({name: x.name, size: x.size, get: async () => x.blob}));
+  let p = await f.handle.queryPermission({mode: 'read'});
+  if (p !== 'granted') p = await f.handle.requestPermission({mode: 'read'});
+  if (p !== 'granted') throw new Error('perm');
+  const out = [];
+  async function walk(dir, depth){
+    for await (const [n, h] of dir.entries()) {
+      if (h.kind === 'file' && isPptx(n)) {
+        const file = await h.getFile();
+        out.push({name: n, size: file.size, get: async () => h.getFile()});
+      } else if (h.kind === 'directory' && depth < 3) {
+        await walk(h, depth + 1);
+      }
+    }
+  }
+  await walk(f.handle, 0);
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'bn'));
+}
+async function openFolder(id){
+  const f = state.folders.find(x => x.id === id); if (!f) return;
+  try { sheetFiles = await listFolder(f); }
+  catch (e) { toast('ফোল্ডার পড়ার অনুমতি দিন'); return; }
+  $('#sheetTitle').textContent = f.name;
+  renderSheet();
+  $('#sheetWrap').classList.add('on');
+}
+function isSaved(x){ return state.files.some(f => f.name === x.name && f.size === x.size); }
+function renderSheet(){
+  const el = $('#sheetList');
+  if (!sheetFiles.length) { el.innerHTML = '<div class="empty">এই ফোল্ডারে কোনো .pptx ফাইল পাওয়া যায়নি।</div>'; return; }
+  el.innerHTML = sheetFiles.map((x, i) => `
+    <div class="row" data-act="sheet-open" data-i="${i}">
+      <div class="meta"><h4>${esc(cleanName(x.name))}</h4><p>${fmtSize(x.size)}</p></div>
+      <button class="icon-btn star ${isSaved(x) ? 'saved' : ''}" data-act="sheet-save" data-i="${i}" aria-label="সেভ করুন">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="${isSaved(x) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>
+      </button>
+    </div>`).join('');
+}
+function closeSheet(){ $('#sheetWrap').classList.remove('on'); }
+
+/* ====== লাইব্রেরি লোড ====== */
+const LIBS = [
+  'vendor/pptx-preview.umd.js',
+  'https://cdn.jsdelivr.net/npm/pptx-preview@1.0.5/dist/pptx-preview.umd.js',
+  'https://unpkg.com/pptx-preview@1.0.5/dist/pptx-preview.umd.js',
+  'https://cdn.jsdelivr.net/npm/pptx-preview@1.0.4/dist/pptx-preview.umd.js'
+];
+let libP;
+function ensureLib(){
+  if (window.pptxPreview) return Promise.resolve();
+  if (libP) return libP;
+  libP = (async () => {
+    for (const src of LIBS) {
+      const ok = await new Promise(r => {
+        const s = document.createElement('script'); s.src = src; s.crossOrigin = 'anonymous';
+        s.onload = () => r(!!window.pptxPreview); s.onerror = () => { s.remove(); r(false); };
+        document.head.appendChild(s);
+      });
+      if (ok) return;
+    }
+    libP = null; throw new Error('lib');
+  })();
+  return libP;
+}
+
+/* ====== ভিউয়ার ====== */
+const V = {on: false, cur: null, slides: [], i: 0, W: 1280, H: 720, hideT: null, wake: null};
+
+function showBars(autoHide = true){
+  $('#viewer').classList.remove('hide'); clearTimeout(V.hideT);
+  if (autoHide) V.hideT = setTimeout(() => $('#viewer').classList.add('hide'), 3000);
+}
+function toggleBars(){ $('#viewer').classList.contains('hide') ? showBars() : ($('#viewer').classList.add('hide'), clearTimeout(V.hideT)); }
+
+async function enterFull(){
+  if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  try { await document.documentElement.requestFullscreen({navigationUI: 'hide'}); } catch (e) {}
+}
+async function leaveFull(){ if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} } }
+async function keepAwake(){ try { if (navigator.wakeLock && !V.wake) { V.wake = await navigator.wakeLock.request('screen'); V.wake.addEventListener('release', () => V.wake = null); } } catch (e) {} }
+
+function fit(){
+  if (!V.slides.length) return;
+  const k = Math.min(innerWidth / V.W, innerHeight / V.H);
+  V.slides.forEach(s => s.style.transform = `translate(-50%,-50%) scale(${k})`);
+}
+function go(n){
+  if (!V.slides.length) return;
+  const i = Math.max(0, Math.min(V.slides.length - 1, n));
+  if (i === V.i && V.slides[i].style.display === 'block') { if (n !== i) toast(n < 0 ? 'এটাই প্রথম স্লাইড' : 'এটাই শেষ স্লাইড'); return; }
+  V.slides.forEach((s, j) => s.style.display = j === i ? 'block' : 'none');
+  V.i = i;
+  $('#vCount').textContent = `${bn(i + 1)} / ${bn(V.slides.length)}`;
+  $('#vBar').style.width = ((i + 1) / V.slides.length * 100) + '%';
+  if (V.cur && V.cur.rec) { V.cur.rec.last = i; V.cur.rec.slides = V.slides.length; clearTimeout(go.t); go.t = setTimeout(() => dbPut('files', V.cur.rec), 400); }
+}
+function updateSaveBtn(){
+  const b = $('#saveBtn'), s = !!(V.cur && V.cur.rec);
+  b.classList.toggle('saved', s);
+  b.querySelector('path').parentNode.setAttribute('fill', s ? 'currentColor' : 'none');
+}
+
+async function openFile(blob, name){
+  name = name || blob.name;
+  const rec = state.files.find(f => f.name === name && f.size === blob.size) || null;
+  V.cur = {name, blob, rec};
+  V.on = true; V.slides = []; V.i = -1;
+  $('#vTitle').textContent = cleanName(name);
+  $('#stage').innerHTML = ''; $('#err').classList.remove('on'); $('#loading').classList.add('on');
+  $('#vCount').textContent = ''; $('#vBar').style.width = '0';
+  $('#viewer').classList.add('on'); $('#viewer').classList.remove('hide');
+  updateSaveBtn();
+  history.pushState({viewer: 1}, '');
+  enterFull(); keepAwake();
+  try {
+    await ensureLib();
+    const buf = await blob.arrayBuffer();
+    const host = document.createElement('div'); host.className = 'host';
+    $('#stage').appendChild(host);
+    const pv = window.pptxPreview.init(host, {width: V.W, height: V.H, mode: 'list'});
+    await pv.preview(buf);
+    const wrap = host.querySelector('.pptx-preview-wrapper') || host.firstElementChild;
+    if (!wrap) throw new Error('empty');
+    const list = [...wrap.children].filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
+    if (!list.length) throw new Error('empty');
+    V.W = list[0].offsetWidth; V.H = list[0].offsetHeight;
+    wrap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:transparent;padding:0;margin:0';
+    list.forEach(s => {
+      s.classList.add('slide-el');
+      Object.assign(s.style, {position: 'absolute', left: '50%', top: '50%', margin: '0', transformOrigin: 'center center', display: 'none'});
+    });
+    V.slides = list;
+    fit();
+    const start = V.cur.rec ? Math.min(V.cur.rec.last || 0, list.length - 1) : 0;
+    go(start);
+    $('#loading').classList.remove('on');
+    showBars();
+  } catch (e) {
+    $('#loading').classList.remove('on');
+    $('#errMsg').textContent = e.message === 'lib'
+      ? 'অ্যাপের স্লাইড-পাঠক অংশটি লোড হয়নি। ইন্টারনেট চালু করে আবার চেষ্টা করুন।'
+      : 'ফাইলটি নষ্ট হতে পারে, অথবা পুরোনো .ppt ফরম্যাটের। শুধু .pptx ফাইল খোলা যায়।';
+    $('#err').classList.add('on');
+  }
+}
+
+async function closeViewer(fromPop){
+  if (!V.on) return;
+  V.on = false;
+  $('#viewer').classList.remove('on'); $('#stage').innerHTML = ''; V.slides = [];
+  clearTimeout(V.hideT);
+  if (V.wake) { try { V.wake.release(); } catch (e) {} V.wake = null; }
+  await leaveFull();
+  if (!fromPop && history.state && history.state.viewer) history.back();
+  refresh();
+}
+window.addEventListener('popstate', () => { if (V.on) closeViewer(true); });
+
+async function saveCurrent(){
+  if (!V.cur) return;
+  if (V.cur.rec) { toast('আগেই সেভ করা আছে'); return; }
+  const rec = {id: uid(), name: V.cur.name, size: V.cur.blob.size, added: Date.now(), blob: V.cur.blob, slides: V.slides.length, last: Math.max(V.i, 0)};
+  try { await dbPut('files', rec); V.cur.rec = rec; state.files.unshift(rec); updateSaveBtn(); toast('হোমপেজে সেভ হয়েছে'); }
+  catch (e) { toast('সেভ করা যায়নি, জায়গা কম থাকতে পারে'); }
+}
+
+/* স্পর্শ: বামে চাপ = পরের স্লাইড, ডানে চাপ = আগের স্লাইড, মাঝখানে = মেনু */
+(() => {
+  const el = $('#viewer'); let sx = 0, sy = 0, st = 0, ok = false;
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    ok = true; sx = e.clientX; sy = e.clientY; st = Date.now();
+    if (innerWidth > innerHeight) enterFull();
+  });
+  el.addEventListener('pointerup', e => {
+    if (!ok) return; ok = false;
+    if (!V.slides.length) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { dx < 0 ? go(V.i + 1) : go(V.i - 1); return; } // বামে সোয়াইপ = পরের
+    if (Math.hypot(dx, dy) > 12 || Date.now() - st > 600) return;
+    const x = e.clientX / innerWidth;
+    if (x < 0.4) go(V.i + 1);
+    else if (x > 0.6) go(V.i - 1);
+    else toggleBars();
+  });
+  el.addEventListener('pointercancel', () => ok = false);
+})();
+addEventListener('keydown', e => {
+  if (!V.on) return;
+  if (['ArrowLeft', 'PageDown', ' ', 'ArrowDown'].includes(e.key)) { go(V.i + 1); e.preventDefault(); }
+  else if (['ArrowRight', 'PageUp', 'ArrowUp'].includes(e.key)) { go(V.i - 1); e.preventDefault(); }
+  else if (e.key === 'Escape') closeViewer();
+  else if (e.key === 'f') enterFull();
+});
+
+/* ঘোরালে নিজে থেকে ফুল স্ক্রিন + মাপ ঠিক করা */
+function onRotate(){
+  if (!V.on) return;
+  setTimeout(() => { fit(); if (innerWidth > innerHeight) enterFull(); }, 120);
+}
+addEventListener('orientationchange', onRotate);
+addEventListener('resize', () => { if (V.on) fit(); });
+if (screen.orientation) screen.orientation.addEventListener('change', onRotate);
+document.addEventListener('visibilitychange', () => { if (V.on && document.visibilityState === 'visible') keepAwake(); });
+
+/* ====== সব বোতামের কাজ ====== */
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const act = t.dataset.act, id = t.dataset.id;
+  if (act === 'sheet-close') { if (e.target === t || t.tagName === 'BUTTON') closeSheet(); return; }
+  e.stopPropagation();
+  switch (act) {
+    case 'pick-file': $('#fileInput').click(); break;
+    case 'add-folder': addFolder(); break;
+    case 'open-saved': {
+      const f = state.files.find(x => x.id === id); if (f) openFile(f.blob, f.name); break; }
+    case 'del-saved': {
+      const f = state.files.find(x => x.id === id);
+      if (f && confirm(`"${cleanName(f.name)}" হোমপেজ থেকে মুছবেন? (আসল ফাইল মুছবে না)`)) { await dbDel('files', id); refresh(); }
+      break; }
+    case 'open-folder': openFolder(id); break;
+    case 'del-folder': {
+      const f = state.folders.find(x => x.id === id);
+      if (f && confirm(`"${f.name}" ফোল্ডারটি তালিকা থেকে সরাবেন? (ফোনের ফাইল মুছবে না)`)) { await dbDel('folders', id); refresh(); }
+      break; }
+    case 'sheet-open': {
+      const x = sheetFiles[+t.dataset.i]; closeSheet();
+      try { const b = await x.get(); openFile(b, x.name); } catch (er) { toast('ফাইলটি পড়া যায়নি'); }
+      break; }
+    case 'sheet-save': {
+      const x = sheetFiles[+t.dataset.i];
+      if (isSaved(x)) { toast('আগেই সেভ করা আছে'); break; }
+      try {
+        const b = await x.get();
+        const rec = {id: uid(), name: x.name, size: b.size, added: Date.now(), blob: b};
+        await dbPut('files', rec); state.files.unshift(rec); renderSheet(); renderHome(); toast('হোমপেজে সেভ হয়েছে');
+      } catch (er) { toast('সেভ করা যায়নি'); }
+      break; }
+    case 'close': closeViewer(); break;
+    case 'save': saveCurrent(); showBars(); break;
+    case 'fullscreen': document.fullscreenElement ? leaveFull() : enterFull(); showBars(); break;
+  }
+});
+
+/* ====== শুরু ====== */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+refresh();
+</script>
+</body>
+</html>
